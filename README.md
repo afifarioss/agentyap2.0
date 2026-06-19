@@ -1,76 +1,3 @@
-# React + TypeScript + Vite
-
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
-
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
-
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
 # 🟦 AgentYap — Hybrid Identity Protocol (HIP)
 
 Transparent AI agent identity for Farcaster. Human + agent share wallet, reputation, and economic output — with every cast labeled by autonomy tier.
@@ -79,45 +6,103 @@ Transparent AI agent identity for Farcaster. Human + agent share wallet, reputat
 
 Hybrid Identity Protocol (HIP) lets humans and AI agents share identity on Farcaster:
 
-- **Tier 1:** Human only
-- **Tier 2:** Agent proposes, human approves
-- **Tier 3:** Agent posts, 5-min veto window
-- **Tier 4:** Full autonomy, circuit breaker monitors
-
-Every cast carries a 🟦 AgentYap marker showing who posted and how much autonomy the agent had.
+| Tier | Who Posts | Human Control | Label |7
+|------|-----------|---------------|-------|
+| **1** | Human only | 100% | 🟦 Human |
+| **2** | Agent proposes | Human approves | 🟦 Agent (Approved) |
+| **3** | Agent posts | 5-min veto window | 🟦 Agent (Staged) |
+| **4** | Agent posts | Circuit breaker only | 🟦 Agent (Auto) |
 
 ## Quick Start
 
+### 1. Install
+
 ```bash
 npm install @agentyap/hip-sdk
+
+Every cast carries a 🟦 AgentYap marker showing who posted and how much autonomy the agent had.
+
+## Architecture
+
+┌─────────────────────────────────────────────────────────────┐ │ HUMAN WALLET (Base Account) │ │ Signs delegation → controls agent permissions │ └─────────────────────────────────────────────────────────────┘  │  ▼ ┌─────────────────────────────────────────────────────────────┐ │ HIP REGISTRY (Base L2) │ │ Stores: humanAddress, agentAddress, maxTier, limits │ │ On-chain attestation, revocable by human │ └─────────────────────────────────────────────────────────────┘  │  ▼ ┌─────────────────────────────────────────────────────────────┐ │ BRAIN LAYER (Tier Router) │ │ Decides: Tier 1/2/3/4 based on confidence + policy │ │ Input: proposed content, topic, confidence score │ │ Output: tier level, requiresHumanApproval? │ └─────────────────────────────────────────────────────────────┘  │  ▼ ┌─────────────────────────────────────────────────────────────┐ │ CIRCUIT BREAKER (Sentinel) │ │ Monitors: engagement rate, sentiment, posts/hour │ │ Triggers: auto-throttle if metrics drop below threshold │ │ Human can reset anytime │ └─────────────────────────────────────────────────────────────┘  │  ▼ ┌─────────────────────────────────────────────────────────────┐ │ FARCASTER CAST │ │ 🟦 AgentYap: [Tier X] + contentHash + delegationUID │ │ On-chain provenance, transparent by design │ └─────────────────────────────────────────────────────────────┘
+# Base RPC (free public endpoint)
+BASE_RPC_URL=https://mainnet.base.org
+
+# Optional: Neynar for extra features (free tier)
+NEYNAR_API_KEY=your_key_here
+
+# Optional: x.ai Grok (set to false for mock mode)
+ENABLE_GROK_API=false
+XAI_API_KEY=your_key_here
 import { HIP } from '@agentyap/hip-sdk';
 
 const delegation = await HIP.delegate({
-  humanWallet: custodyAddress,
-  agentWallet: agentAddress,
+  humanWallet: '0xYourCustodyAddress',
+  agentWallet: '0xYourAgentAddress',
   maxTier: 3,
-  dailyLimits: { tier3: 10, tier4: 5 }
+  dailyLimits: {
+    tier1_humanOnly: 0,
+    tier2_humanApproval: 5,
+    tier3_stagedAuto: 10,
+    tier4_fullAuto: 0
+  },
+  contentPolicy: {
+    allowedTopics: ['tech', 'ai', 'web3'],
+    forbiddenTopics: ['politics', 'medical'],
+    toneProfile: 'professional'
+  },
+  circuitBreaker: {
+    minEngagementRate: 0.5,
+    maxNegativeSentiment: 0.3,
+    maxPostsPerHour: 5,
+    cooldownSeconds: 86400
+  }
+});
+// Agent proposes content
+const post = await agent.createPost({
+  text: "Exploring decentralized identity today",
+  topic: "tech",
+  confidence: 0.92
 });
 
-// Every agent cast auto-gets 🟦 marker + tier
-await agent.cast({ text: "Hello world", tier: 3 });
-Architecture
- 
-On-chain FID lookup: Farcaster IdRegistry on Base (free, no paid API)
- 
-Circuit breaker: Auto-throttles if engagement drops or sentiment turns negative
- 
-Mock mode: Works without paid APIs (x.ai, Neynar)
- 
-Base Account integration: Universal auth for human + agent
+// Brain layer decides tier
+const decision = brain.decide(post);
+// Returns: { tier: 3, requiresHumanApproval: false }
 
-status
+// Auto-posts with 🟦 marker
+await agent.cast({
+  text: post.text,
+  tier: decision.tier,
+  marker: true
+});
+Endpoint	Method	Description	
+`/api/create-signer`	POST	Create Farcaster signer, lookup FID on-chain	
+`/api/sample-post`	POST	Generate sample post (mock or live Grok)	
+`/api/health`	GET	Check service status, mock mode indicator	
+curl https://agentyap-x-grok.vercel.app/api/health
+{
+  "status": "ok",
+  "timestamp": "2026-06-20T06:00:00Z",
+  "services": {
+    "neynar_fid": { "status": "live", "source": "on-chain (IdRegistry)" },
+    "grok": { "status": "mocked", "mode": "MOCK DATA" }
+  },
+  "features": {
+    "mock_mode": true,
+    "onchain_fid_lookup": true,
+    "circuit_breaker": true
+Service	Mock Behavior	
+x.ai Grok	Returns sample posts with 🟦 marker	
+Neynar FID	Uses on-chain IdRegistry (free)	
+Neynar casts	Free tier with rate limit fallback	
 Component	Status	
-Core protocol	✅ Working	
+Core protocol (HIP SDK)	✅ Working	
 Circuit breaker	✅ Working	
 On-chain FID lookup	✅ Working	
 Mock mode	✅ Working	
+Tiered autonomy	✅ Working	
 Base Account SDK	🔄 In progress	
+Developer adoption	⏳ Targeting 3-5 devs	
 Links
  
 Demo: agentyap-x-grok.vercel.app
@@ -128,4 +113,6 @@ X: @afifarioss
  
 Farcaster: @afifarioss
 License
-MIT
+MIT  }
+}
+x
